@@ -84,6 +84,8 @@ func filterStateless(appliances []openapi.Appliance) []openapi.Appliance {
 	for _, a := range appliances {
 		if !hasOnlyStateless(GetActiveFunctions(a)) {
 			result = append(result, a)
+		} else {
+			log.WithField("appliance", a.GetName()).Debug("Skipping stateless appliance")
 		}
 	}
 	return result
