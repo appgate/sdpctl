@@ -38,6 +38,9 @@ the Collective. In case the Backup API is not enabled when executing the backup 
 There are multiple options for selecting which Appliances to backup, using flags or optional arguments. The arguments are expected to be the name of
 the appliance you want to take a backup of.
 
+Stateless appliances, meaning appliances that only run the Gateway, Connector and/or LogForwarder functions, are not included in backups and will not
+be listed as backup options. They hold no state that needs to be restored and can be re-seeded from the Controller.
+
 The default destination directory is set to be the users default downloads directory on the system. If the default destination is used, an 'appgate' directory
 will be created there if it doesn't already exist and the backups will be downloaded to that. In case custom destination directory is specified by using the
 '--destination' flag, the extra 'appgate' directory will not be created. The user also has to have write privileges on the specified directory.
@@ -52,7 +55,7 @@ For more information on the backup process, go to: https://sdphelp.appgate.com/a
 ? Confirm your passphrase: <password> # only shows if Backup API is not enabled
 ? select appliances to backup:  [Use arrows to move, space to select, <right> to all, <left> to none, type to filter]
 ❯ [ ]  controller
-  [ ]  gateway`,
+  [ ]  logserver`,
 			},
 			{
 				Description: "download backups to a custom directory",
@@ -63,7 +66,7 @@ For more information on the backup process, go to: https://sdphelp.appgate.com/a
 				Command:     "sdpctl appliance backup --primary",
 			},
 			{
-				Description: "backup all appliances",
+				Description: "backup all stateful appliances (stateless appliances are skipped)",
 				Command:     "sdpctl appliance backup --all",
 			},
 			{
