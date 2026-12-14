@@ -21,7 +21,9 @@
 			<hr />
       <div class="content text-left">
       <h2>sdpctl appliance renew-certificate</h2><p>Renew the certificate of one or more appliances</p><hr /><h3>Synopsis</h3><p>Renew the appliance certificate on the selected appliances. Renewing a certificate drops the connections of the appliance,
-so the appliances are renewed one at a time, waiting for each renewal to finish before starting the next one. Offline appliances are skipped.</p><p>Appliances can be selected by name as arguments, with the &lsquo;&ndash;include&rsquo; and &lsquo;&ndash;exclude&rsquo; flags or with the &lsquo;&ndash;all&rsquo; flag.
+so the appliances are renewed one at a time, waiting for each renewal to finish before starting the next one. Offline appliances are skipped.</p><p>Appliances can be selected by their exact names as arguments, with the &lsquo;&ndash;include&rsquo; and &lsquo;&ndash;exclude&rsquo; flags or with the &lsquo;&ndash;all&rsquo; flag.
+Names cannot be combined with the flags. Every named appliance must exist and be online, otherwise nothing is renewed.
+The &lsquo;&ndash;include&rsquo; and &lsquo;&ndash;exclude&rsquo; flags use regex matching, like other appliance commands.
 If no appliance is selected, a selection prompt is shown.</p><pre class="code-editor"><code>sdpctl appliance renew-certificate [appliance-name...] [flags]
 </code></pre>
 <hr /><h3>Examples</h3>

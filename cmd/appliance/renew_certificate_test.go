@@ -54,7 +54,28 @@ func TestRenewCertificate(t *testing.T) {
 		},
 		{
 			desc:    "argument without tty",
+			args:    []string{gatewayName},
+			want:    regexp.MustCompile(`Renewed certificate on gateway`),
+			renewed: 1,
+		},
+		{
+			desc:    "argument must match the full name",
 			args:    []string{"gateway"},
+			wantErr: regexp.MustCompile(`no appliance named "gateway"`),
+		},
+		{
+			desc:    "unknown name renews nothing",
+			args:    []string{gatewayName, "gatway-2"},
+			wantErr: regexp.MustCompile(`no appliance named "gatway-2"`),
+		},
+		{
+			desc:    "names cannot be combined with filters",
+			args:    []string{gatewayName, "--all"},
+			wantErr: regexp.MustCompile(`cannot be combined`),
+		},
+		{
+			desc:    "include filter uses regex",
+			args:    []string{"--include", "function=gateway"},
 			want:    regexp.MustCompile(`Renewed certificate on gateway`),
 			renewed: 1,
 		},
@@ -176,5 +197,20 @@ func TestCurrentControllerLast(t *testing.T) {
 	}
 	if got := currentControllerLast([]openapi.Appliance{app("1", "a.example")}, "other"); len(got) != 1 {
 		t.Fatalf("no current controller should keep the list, got %v", got)
+	}
+}
+
+func TestSelectByName(t *testing.T) {
+	a := openapi.Appliance{Id: openapi.PtrString("1"), Name: "a"}
+	b := openapi.Appliance{Id: openapi.PtrString("2"), Name: "b"}
+	all := []openapi.Appliance{a, b}
+	online := []openapi.Appliance{a}
+
+	got, err := selectByName(all, online, []string{"a", "a"})
+	if err != nil || len(got) != 1 {
+		t.Fatalf("want one appliance, got %v, %v", got, err)
+	}
+	if _, err := selectByName(all, online, []string{"a", "b"}); err == nil || !strings.Contains(err.Error(), `appliance "b" is offline`) {
+		t.Fatalf("want offline error, got %v", err)
 	}
 }

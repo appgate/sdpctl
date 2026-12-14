@@ -54,31 +54,31 @@ func NewRenewCertificateCmd(f *factory.Factory) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			appliances, offline, _ := appliancepkg.FilterOnline(appliances, stats.GetData())
-			for _, o := range offline {
-				log.WithField("appliance", o.GetName()).Info("Skipping appliance. Appliance is offline")
-			}
+			online, offline, _ := appliancepkg.FilterOnline(appliances, stats.GetData())
 
 			// Fresh map: ParseFilteringFlags writes into the map it is given.
 			filter, orderBy, descending := util.ParseFilteringFlags(cmd.Flags(), map[string]map[string]string{"include": {}, "exclude": {}})
-			if len(args) > 0 {
-				names := args
-				if v := filter["include"]["name"]; len(v) > 0 {
-					names = append([]string{v}, args...)
-				}
-				filter["include"]["name"] = strings.Join(names, appliancepkg.FilterDelimiter)
-			}
+			useFilter := all || len(filter["include"]) > 0 || len(filter["exclude"]) > 0
 
 			var selected []openapi.Appliance
-			if all || len(filter["include"]) > 0 || len(filter["exclude"]) > 0 {
-				if selected, _, err = appliancepkg.FilterAppliances(appliances, filter, orderBy, descending); err != nil {
+			switch {
+			case len(args) > 0 && useFilter:
+				return errors.New("Appliance names cannot be combined with '--include', '--exclude' or '--all'")
+			case len(args) > 0:
+				if selected, err = selectByName(appliances, online, args); err != nil {
 					return err
 				}
-			} else {
-				if noInteractive {
-					return errors.New("No appliances selected. Use arguments, '--include', '--exclude' or '--all' when running without a prompt")
+			case useFilter:
+				if selected, _, err = appliancepkg.FilterAppliances(online, filter, orderBy, descending); err != nil {
+					return err
 				}
-				if selected, err = renewCertificatePrompt(appliances); err != nil {
+				for _, o := range offline {
+					log.WithField("appliance", o.GetName()).Info("Skipping appliance. Appliance is offline")
+				}
+			case noInteractive:
+				return errors.New("No appliances selected. Use arguments, '--include', '--exclude' or '--all' when running without a prompt")
+			default:
+				if selected, err = renewCertificatePrompt(online); err != nil {
 					return err
 				}
 			}
@@ -150,6 +150,29 @@ func currentControllerLast(appliances []openapi.Appliance, host string) []openap
 	}
 	i := slices.IndexFunc(appliances, func(a openapi.Appliance) bool { return a.GetId() == current.GetId() })
 	return append(slices.Delete(appliances, i, i+1), *current)
+}
+
+// selectByName returns the appliances whose name exactly matches one of names, in argument order.
+// Every name must match an online appliance, so a typo or an offline appliance is never skipped silently.
+func selectByName(appliances, online []openapi.Appliance, names []string) ([]openapi.Appliance, error) {
+	isOnline := map[string]bool{}
+	for _, a := range online {
+		isOnline[a.GetId()] = true
+	}
+	var result []openapi.Appliance
+	var errs *multierror.Error
+	for _, name := range names {
+		i := slices.IndexFunc(appliances, func(a openapi.Appliance) bool { return a.GetName() == name })
+		switch {
+		case i < 0:
+			errs = multierror.Append(errs, fmt.Errorf("no appliance named %q", name))
+		case !isOnline[appliances[i].GetId()]:
+			errs = multierror.Append(errs, fmt.Errorf("appliance %q is offline", name))
+		case !slices.ContainsFunc(result, func(a openapi.Appliance) bool { return a.GetId() == appliances[i].GetId() }):
+			result = append(result, appliances[i])
+		}
+	}
+	return result, errs.ErrorOrNil()
 }
 
 func renewCertificatePrompt(appliances []openapi.Appliance) ([]openapi.Appliance, error) {
