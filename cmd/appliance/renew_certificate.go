@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 
 	"github.com/appgate/sdp-api-client-go/api/v25/openapi"
@@ -84,6 +85,9 @@ func NewRenewCertificateCmd(f *factory.Factory) *cobra.Command {
 			if len(selected) == 0 {
 				return errors.New("No online appliances matched the selection")
 			}
+			if host, err := f.Config.GetHost(); err == nil {
+				selected = currentControllerLast(selected, host)
+			}
 
 			names := make([]string, 0, len(selected))
 			for _, s := range selected {
@@ -134,6 +138,18 @@ func renewCertificate(ctx context.Context, a *appliancepkg.Appliance, ac change.
 	}
 	_, err = ac.RetryUntilCompleted(ctx, res.GetId(), id)
 	return err
+}
+
+// currentControllerLast moves the Controller sdpctl is connected to to the end of the list.
+// Its admin API restarts with the new certificate shortly after the renewal change has
+// completed, which drops any request sent to it in the meantime.
+func currentControllerLast(appliances []openapi.Appliance, host string) []openapi.Appliance {
+	current, err := appliancepkg.FindCurrentController(appliances, host)
+	if err != nil {
+		return appliances
+	}
+	i := slices.IndexFunc(appliances, func(a openapi.Appliance) bool { return a.GetId() == current.GetId() })
+	return append(slices.Delete(appliances, i, i+1), *current)
 }
 
 func renewCertificatePrompt(appliances []openapi.Appliance) ([]openapi.Appliance, error) {

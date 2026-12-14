@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -155,5 +156,25 @@ func TestRenewCertificate(t *testing.T) {
 				t.Fatalf("want %d renewals, got %d", tt.renewed, got)
 			}
 		})
+	}
+}
+
+func TestCurrentControllerLast(t *testing.T) {
+	app := func(id, hostname string) openapi.Appliance {
+		a := openapi.Appliance{Id: openapi.PtrString(id), Hostname: hostname}
+		return a
+	}
+	got := currentControllerLast([]openapi.Appliance{
+		app("1", "a.example"), app("2", "ctrl.example"), app("3", "b.example"),
+	}, "CTRL.example")
+	var ids []string
+	for _, a := range got {
+		ids = append(ids, a.GetId())
+	}
+	if want := "1,3,2"; strings.Join(ids, ",") != want {
+		t.Fatalf("want order %s, got %v", want, ids)
+	}
+	if got := currentControllerLast([]openapi.Appliance{app("1", "a.example")}, "other"); len(got) != 1 {
+		t.Fatalf("no current controller should keep the list, got %v", got)
 	}
 }
