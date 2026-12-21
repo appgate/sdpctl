@@ -11,6 +11,7 @@ import (
 	"github.com/appgate/sdpctl/pkg/configuration"
 	"github.com/appgate/sdpctl/pkg/docs"
 	"github.com/appgate/sdpctl/pkg/factory"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/util"
 	"github.com/spf13/cobra"
 )
@@ -52,7 +53,7 @@ func listRun(cmd *cobra.Command, args []string, opts *statusOptions) error {
 		return err
 	}
 	ctx := util.BaseAuthContext(a.Token)
-	stats, _, err := a.ApplianceStatus(ctx, nil, nil, false)
+	stats, _, err := a.ApplianceStatus(ctx, filter.Filter{}, nil, false)
 	if err != nil {
 		return err
 	}

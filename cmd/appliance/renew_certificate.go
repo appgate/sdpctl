@@ -15,6 +15,7 @@ import (
 	"github.com/appgate/sdpctl/pkg/appliance/change"
 	"github.com/appgate/sdpctl/pkg/docs"
 	"github.com/appgate/sdpctl/pkg/factory"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/prompt"
 	"github.com/appgate/sdpctl/pkg/util"
 	"github.com/hashicorp/go-multierror"
@@ -46,19 +47,18 @@ func NewRenewCertificateCmd(f *factory.Factory) *cobra.Command {
 			ctx, stop := signal.NotifyContext(util.BaseAuthContext(a.Token), os.Interrupt)
 			defer stop()
 
-			appliances, err := a.List(ctx, nil, []string{"name"}, false)
+			appliances, err := a.List(ctx, filter.Filter{}, []string{"name"}, false)
 			if err != nil {
 				return err
 			}
-			stats, _, err := a.ApplianceStatus(ctx, nil, nil, false)
+			stats, _, err := a.ApplianceStatus(ctx, filter.Filter{}, nil, false)
 			if err != nil {
 				return err
 			}
 			online, offline, _ := appliancepkg.FilterOnline(appliances, stats.GetData())
 
-			// Fresh map: ParseFilteringFlags writes into the map it is given.
-			filter, orderBy, descending := util.ParseFilteringFlags(cmd.Flags(), map[string]map[string]string{"include": {}, "exclude": {}})
-			useFilter := all || len(filter["include"]) > 0 || len(filter["exclude"]) > 0
+			applianceFilter, orderBy, descending := filter.Parse(cmd.Flags(), filter.Filter{})
+			useFilter := all || !applianceFilter.IsEmpty()
 
 			var selected []openapi.Appliance
 			switch {
@@ -69,7 +69,7 @@ func NewRenewCertificateCmd(f *factory.Factory) *cobra.Command {
 					return err
 				}
 			case useFilter:
-				if selected, _, err = appliancepkg.FilterAppliances(online, filter, orderBy, descending); err != nil {
+				if selected, _, err = appliancepkg.FilterAppliances(online, applianceFilter, orderBy, descending); err != nil {
 					return err
 				}
 				for _, o := range offline {

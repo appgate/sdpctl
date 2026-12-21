@@ -10,6 +10,7 @@ import (
 	"github.com/appgate/sdpctl/pkg/configuration"
 	"github.com/appgate/sdpctl/pkg/docs"
 	"github.com/appgate/sdpctl/pkg/factory"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/util"
 	"github.com/spf13/cobra"
 )
@@ -57,9 +58,9 @@ func statsRun(cmd *cobra.Command, args []string, opts *statsOptions) error {
 	if err != nil {
 		return err
 	}
-	filter, orderBy, descending := util.ParseFilteringFlags(cmd.Flags(), appliancepkg.DefaultCommandFilter)
+	applianceFilter, orderBy, descending := filter.Parse(cmd.Flags(), filter.Filter{})
 	ctx := util.BaseAuthContext(a.Token)
-	stats, _, err := a.ApplianceStatus(ctx, filter, orderBy, descending)
+	stats, _, err := a.ApplianceStatus(ctx, applianceFilter, orderBy, descending)
 	if err != nil {
 		return err
 	}

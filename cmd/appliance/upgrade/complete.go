@@ -20,6 +20,7 @@ import (
 	"github.com/appgate/sdpctl/pkg/docs"
 	"github.com/appgate/sdpctl/pkg/factory"
 	"github.com/appgate/sdpctl/pkg/filesystem"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/network"
 	"github.com/appgate/sdpctl/pkg/prompt"
 	"github.com/appgate/sdpctl/pkg/tui"
@@ -43,7 +44,7 @@ type upgradeCompleteOptions struct {
 	NoInteractive     bool
 	Timeout           time.Duration
 	actualHostname    string
-	defaultFilter     map[string]map[string]string
+	defaultFilter     filter.Filter
 	ciMode            bool
 	maxUnavailable    int
 }
@@ -51,19 +52,14 @@ type upgradeCompleteOptions struct {
 // NewUpgradeCompleteCmd return a new upgrade status command
 func NewUpgradeCompleteCmd(f *factory.Factory) *cobra.Command {
 	opts := upgradeCompleteOptions{
-		Config:     f.Config,
-		Appliance:  f.Appliance,
-		debug:      f.Config.Debug,
-		Out:        f.IOOutWriter,
-		SpinnerOut: f.GetSpinnerOutput(),
-		Timeout:    DefaultTimeout,
-		backup:     true,
-		defaultFilter: map[string]map[string]string{
-			"include": {},
-			"exclude": {
-				"active": "false",
-			},
-		},
+		Config:        f.Config,
+		Appliance:     f.Appliance,
+		debug:         f.Config.Debug,
+		Out:           f.IOOutWriter,
+		SpinnerOut:    f.GetSpinnerOutput(),
+		Timeout:       DefaultTimeout,
+		backup:        true,
+		defaultFilter: filter.Exclude(filter.Clause{"active": "false"}),
 	}
 	var upgradeCompleteCmd = &cobra.Command{
 		Use:     "complete",
@@ -145,8 +141,8 @@ func upgradeCompleteRun(cmd *cobra.Command, args []string, opts *upgradeComplete
 	ctx, cancel := context.WithCancel(util.BaseAuthContext(a.Token))
 	defer cancel()
 	ctx = context.WithValue(ctx, appliancepkg.Caller, cmd.CalledAs())
-	filter, orderBy, descending := util.ParseFilteringFlags(cmd.Flags(), opts.defaultFilter)
-	rawAppliances, err := a.List(ctx, nil, orderBy, descending)
+	applianceFilter, orderBy, descending := filter.Parse(cmd.Flags(), opts.defaultFilter)
+	rawAppliances, err := a.List(ctx, filter.Filter{}, orderBy, descending)
 	if err != nil {
 		return err
 	}
@@ -181,7 +177,7 @@ func upgradeCompleteRun(cmd *cobra.Command, args []string, opts *upgradeComplete
 	if len(opts.actualHostname) > 0 {
 		controlHost = opts.actualHostname
 	}
-	initialStats, _, err := a.ApplianceStatus(ctx, nil, orderBy, descending)
+	initialStats, _, err := a.ApplianceStatus(ctx, filter.Filter{}, orderBy, descending)
 	if err != nil {
 		return err
 	}
@@ -195,7 +191,7 @@ func upgradeCompleteRun(cmd *cobra.Command, args []string, opts *upgradeComplete
 	if err != nil {
 		return err
 	}
-	plan, err := appliancepkg.NewUpgradePlan(active, initialStats, upgradeStatusMap, controlHost, filter, orderBy, descending, opts.maxUnavailable)
+	plan, err := appliancepkg.NewUpgradePlan(active, initialStats, upgradeStatusMap, controlHost, applianceFilter, orderBy, descending, opts.maxUnavailable)
 	if err != nil {
 		return err
 	}
@@ -247,11 +243,9 @@ func upgradeCompleteRun(cmd *cobra.Command, args []string, opts *upgradeComplete
 
 	if opts.backup {
 		if len(plan.BackupIds) > 0 {
-			bOpts.FilterFlag = map[string]map[string]string{
-				"include": {
-					"id": strings.Join(plan.BackupIds, appliancepkg.FilterDelimiter),
-				},
-			}
+			bOpts.FilterFlag = filter.Include(filter.Clause{
+				"id": strings.Join(plan.BackupIds, filter.Delimiter),
+			})
 		}
 		fmt.Fprintf(opts.Out, "\n[%s] Backing up:\n", time.Now().Format(time.RFC3339))
 		if err := appliancepkg.PrepareBackup(&bOpts); err != nil {
@@ -375,7 +369,7 @@ func upgradeCompleteRun(cmd *cobra.Command, args []string, opts *upgradeComplete
 			if err := a.ApplianceStats.WaitForApplianceState(ctx, controller, appliancepkg.StatReady, t); err != nil {
 				return err
 			}
-			s, _, err := a.ApplianceStatus(ctx, nil, orderBy, descending)
+			s, _, err := a.ApplianceStatus(ctx, filter.Filter{}, orderBy, descending)
 			if err != nil {
 				return err
 			}
@@ -481,7 +475,7 @@ func upgradeCompleteRun(cmd *cobra.Command, args []string, opts *upgradeComplete
 					return fmt.Errorf("%s %w", i.GetName(), err)
 				}
 
-				s, _, err := a.ApplianceStatus(ctx, nil, orderBy, descending)
+				s, _, err := a.ApplianceStatus(ctx, filter.Filter{}, orderBy, descending)
 				if err != nil {
 					if !opts.ciMode {
 						t.Update(appliancepkg.UpgradeStatusFailed)
@@ -605,7 +599,7 @@ func upgradeCompleteRun(cmd *cobra.Command, args []string, opts *upgradeComplete
 					return err
 				}
 			}
-			s, _, err := a.ApplianceStatus(ctx, nil, orderBy, descending)
+			s, _, err := a.ApplianceStatus(ctx, filter.Filter{}, orderBy, descending)
 			if err != nil {
 				return err
 			}
@@ -683,7 +677,7 @@ func upgradeCompleteRun(cmd *cobra.Command, args []string, opts *upgradeComplete
 	}
 
 	// Get new stats for post complete summary
-	newStats, _, err := a.ApplianceStatus(ctx, nil, orderBy, descending)
+	newStats, _, err := a.ApplianceStatus(ctx, filter.Filter{}, orderBy, descending)
 	if err != nil {
 		return err
 	}

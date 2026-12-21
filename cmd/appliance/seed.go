@@ -14,6 +14,7 @@ import (
 	"github.com/appgate/sdpctl/pkg/configuration"
 	"github.com/appgate/sdpctl/pkg/docs"
 	"github.com/appgate/sdpctl/pkg/factory"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/prompt"
 	"github.com/appgate/sdpctl/pkg/util"
 	"github.com/spf13/cobra"
@@ -78,11 +79,7 @@ func NewSeedCmd(f *factory.Factory) *cobra.Command {
 				return err
 			}
 			ctx := util.BaseAuthContext(a.Token)
-			filter := map[string]map[string]string{
-				"include": {
-					"activated": "false",
-				},
-			}
+			applianceFilter := filter.Include(filter.Clause{"activated": "false"})
 			orderBy, err := cmd.Flags().GetStringSlice("order-by")
 			if err != nil {
 				return err
@@ -97,7 +94,7 @@ func NewSeedCmd(f *factory.Factory) *cobra.Command {
 				if noInteractive || !opts.CanPrompt {
 					return errors.New("can't prompt, You need to provide all arguments")
 				}
-				applianceID, err := appliancepkg.PromptSelectAll(ctx, a, filter, orderBy, descending)
+				applianceID, err := appliancepkg.PromptSelectAll(ctx, a, applianceFilter, orderBy, descending)
 				if err != nil {
 					// no inactive appliance found
 					return nil
