@@ -405,4 +405,35 @@ The command will accept one or more hostnames or ID:s of Controllers that will b
 			},
 		},
 	}
+	ApplianceRenewCertificateDoc = CommandDoc{
+		Short: "Renew the certificate of one or more appliances",
+		Long: `Renew the appliance certificate on the selected appliances. Renewing a certificate drops the connections of the appliance,
+so the appliances are renewed one at a time, waiting for each renewal to finish before starting the next one. Offline appliances are skipped.
+
+Appliances can be selected by their exact names as arguments, with the '--include' and '--exclude' flags or with the '--all' flag.
+Names cannot be combined with the flags. Every named appliance must exist and be online, otherwise nothing is renewed.
+The '--include' and '--exclude' flags use regex matching, like other appliance commands.
+If no appliance is selected, a selection prompt is shown.`,
+		Examples: []ExampleDoc{
+			{
+				Description: "select the appliances to renew from a prompt",
+				Command:     "sdpctl appliance renew-certificate",
+				Output: `? select appliances to renew certificate:
+[ ] controller ( Controller, LogServer )
+[ ] gateway ( Gateway )`,
+			},
+			{
+				Description: "renew the certificate on appliances by name",
+				Command:     "sdpctl appliance renew-certificate gateway-1 gateway-2",
+			},
+			{
+				Description: "renew the certificate on all Gateways",
+				Command:     "sdpctl appliance renew-certificate --include function=gateway",
+			},
+			{
+				Description: "renew the certificate on all online appliances",
+				Command:     "sdpctl appliance renew-certificate --all",
+			},
+		},
+	}
 )

@@ -48,6 +48,7 @@ func NewApplianceCmd(f *factory.Factory) *cobra.Command {
 		NewForceDisableControllerCmd(f),
 		functions.NewApplianceFunctionsCmd(f),
 		NewSwitchPartitionCmd(f),
+		NewRenewCertificateCmd(f),
 	)
 
 	return cmd
