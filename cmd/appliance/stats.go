@@ -47,8 +47,7 @@ func NewStatsCmd(f *factory.Factory) *cobra.Command {
 		},
 	}
 	listCmd.Flags().BoolVar(&opts.json, "json", false, "Display in JSON format")
-	listCmd.PersistentFlags().StringToStringP("include", "i", map[string]string{}, "Include appliance stats. Adheres to the same syntax and key-value pairs as '--exclude'")
-	listCmd.PersistentFlags().StringToStringP("exclude", "e", map[string]string{}, filterStatsHelp)
+	filter.AddFlags(listCmd.PersistentFlags(), "Include appliance stats. Adheres to the same syntax and key-value pairs as '--exclude'", filterStatsHelp)
 	return listCmd
 }
 

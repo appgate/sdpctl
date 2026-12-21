@@ -524,19 +524,22 @@ Backup destination is {{ .Destination }}
 	return tpl.String(), nil
 }
 
-// addIncludeValues adds values as alternatives for key in the first include
-// clause of f, so they widen the selection rather than narrowing it.
+// addIncludeValues adds values as alternatives for key in every include
+// clause of f, so they are selected in addition to what the include clauses
+// select, i.e. (I1 AND I2 ...) OR key=values. Exclude clauses still apply.
 func addIncludeValues(f *filter.Filter, key string, values ...string) {
 	if len(f.Include) == 0 {
 		f.Include = []filter.Clause{{}}
 	}
-	if f.Include[0] == nil {
-		f.Include[0] = filter.Clause{}
+	for i, clause := range f.Include {
+		if clause == nil {
+			clause = filter.Clause{}
+			f.Include[i] = clause
+		}
+		var existing []string
+		if v := clause[key]; len(v) > 0 {
+			existing = strings.Split(v, filter.Delimiter)
+		}
+		clause[key] = strings.Join(append(existing, values...), filter.Delimiter)
 	}
-	clause := f.Include[0]
-	var existing []string
-	if v := clause[key]; len(v) > 0 {
-		existing = strings.Split(v, filter.Delimiter)
-	}
-	clause[key] = strings.Join(append(existing, values...), filter.Delimiter)
 }
