@@ -4,7 +4,19 @@ var (
 	ApplianceRootDoc = CommandDoc{
 		Short: "Manage the appliances and perform tasks such as backups, upgrades, metrics etc",
 		Long: `The base command to manage the appliances. This command does not do anything by itself, it is
-used together with one of the available sub-commands listed below.`,
+used together with one of the available sub-commands listed below.
+
+Most sub-commands can be limited to a set of appliances with the '--include' and '--exclude' flags.
+Each flag takes a comma separated list of key-value pairs, and values are matched as regular expressions.
+
+  - Within one flag, an appliance matches if any of the key-value pairs match.
+  - Multiple values for one key are separated by '&' and match if any of them match, e.g. 'name=ctrl1&ctrl2'.
+  - The flags can be repeated. An appliance is selected only if it matches every '--include' flag
+    and none of the '--exclude' flags.
+
+For example, to select the Gateways in one site, except those tagged 'canary':
+
+    sdpctl appliance list --include function=gateway --include site=<site-id> --exclude tag=canary`,
 	}
 	ApplianceListDoc = CommandDoc{
 		Short: "List all appliances",
@@ -27,6 +39,10 @@ gateway                                                ec3b6270-ad7e-447a-a6e6-8
 			{
 				Description: "Print a filtered list of appliances",
 				Command:     "sdpctl appliance list --include=<key>=<value>",
+			},
+			{
+				Description: "List Gateways in a specific site, combining stacked filters",
+				Command:     "sdpctl appliance list --include function=gateway --include site=<site-id> --exclude tag=canary",
 			},
 		},
 	}
@@ -158,6 +174,10 @@ the upgrade image using the provided URL. It will fail if the Appliances cannot 
 			{
 				Description: "prepare only certain appliances based on a filter",
 				Command:     "sdpctl appliance upgrade prepare --image=/path/to/image-5.5.3.img.zip --include function=controller",
+			},
+			{
+				Description: "prepare the Gateways in one site, except those tagged 'canary'",
+				Command:     "sdpctl appliance upgrade prepare --image=/path/to/image-5.5.3.img.zip --include function=gateway --include site=<site-id> --exclude tag=canary",
 			},
 		},
 	}

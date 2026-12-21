@@ -25,7 +25,9 @@ type statsOptions struct {
 
 var (
 	filterStatsHelp string = `Filter appliances using a comma separated list of key-value pairs. Regex syntax is used for matching strings. Example: '--exclude name=controller,site=<site-id> etc.'.
-Available keywords to filter on are: name, id, status, state and function`
+Available keywords to filter on are: name, id, status, state and function.
+Within one flag, an appliance matches if any key-value pair matches. Separate multiple values for one key with '&', e.g. 'name=ctrl1&ctrl2'.
+Repeat the flag to stack filters: every '--include' must match, and matching any '--exclude' removes the appliance.`
 )
 
 // NewStatsCmd return a new appliance stats list command
@@ -47,7 +49,7 @@ func NewStatsCmd(f *factory.Factory) *cobra.Command {
 		},
 	}
 	listCmd.Flags().BoolVar(&opts.json, "json", false, "Display in JSON format")
-	filter.AddFlags(listCmd.PersistentFlags(), "Include appliance stats. Adheres to the same syntax and key-value pairs as '--exclude'", filterStatsHelp)
+	filter.AddFlags(listCmd.PersistentFlags(), "Include appliance stats. Adheres to the same syntax and key-value pairs as '--exclude'. Repeat the flag to require every filter to match", filterStatsHelp)
 	return listCmd
 }
 
