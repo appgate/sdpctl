@@ -5,6 +5,7 @@ import (
 
 	appliancepkg "github.com/appgate/sdpctl/pkg/appliance"
 	"github.com/appgate/sdpctl/pkg/configuration"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/util"
 	"github.com/spf13/cobra"
 )
@@ -15,7 +16,7 @@ type AppliancCmdOpts struct {
 	NoInteractive bool
 	Appliance     func(c *configuration.Config) (*appliancepkg.Appliance, error)
 	Config        *configuration.Config
-	Filter        map[string]map[string]string
+	Filter        filter.Filter
 }
 
 // ArgsSelectAppliance allow a command to select appliance id interactively or use it as first Argument

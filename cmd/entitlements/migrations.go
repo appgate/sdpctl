@@ -8,6 +8,7 @@ import (
 	"github.com/appgate/sdpctl/pkg/configuration"
 	"github.com/appgate/sdpctl/pkg/docs"
 	"github.com/appgate/sdpctl/pkg/factory"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/util"
 	"github.com/hashicorp/go-version"
 	"github.com/spf13/cobra"
@@ -20,21 +21,16 @@ type NamesMigrationOptions struct {
 	Out           io.Writer
 	Appliance     func(c *configuration.Config) (*appliancepkg.Appliance, error)
 	debug         bool
-	defaultFilter map[string]map[string]string
+	defaultFilter filter.Filter
 }
 
 func NewCloudMigrationsCmd(parentOpts *EntitlementOptions, f *factory.Factory) *cobra.Command {
 	opts := &NamesMigrationOptions{
-		Config:    f.Config,
-		Appliance: f.Appliance,
-		debug:     f.Config.Debug,
-		Out:       f.IOOutWriter,
-		defaultFilter: map[string]map[string]string{
-			"include": {},
-			"exclude": {
-				"active": "false",
-			},
-		},
+		Config:        f.Config,
+		Appliance:     f.Appliance,
+		debug:         f.Config.Debug,
+		Out:           f.IOOutWriter,
+		defaultFilter: filter.Exclude(filter.Clause{"active": "false"}),
 	}
 	cmd := &cobra.Command{
 		Use:     "names-migration",
@@ -111,8 +107,8 @@ func NewCloudMigrationsCmd(parentOpts *EntitlementOptions, f *factory.Factory) *
 
 func versionMin(cmd *cobra.Command, a *appliancepkg.Appliance, minVersion string) bool {
 	ctx := util.BaseAuthContext(a.Token)
-	filter, orderBy, descending := util.ParseFilteringFlags(cmd.Flags(), appliancepkg.DefaultCommandFilter)
-	stats, _, _ := a.ApplianceStatus(ctx, filter, orderBy, descending)
+	applianceFilter, orderBy, descending := filter.Parse(cmd.Flags(), filter.Filter{})
+	stats, _, _ := a.ApplianceStatus(ctx, applianceFilter, orderBy, descending)
 	minVersionCompare, _ := version.NewVersion(minVersion)
 	for _, s := range stats.GetData() {
 		version := s.GetApplianceVersion()

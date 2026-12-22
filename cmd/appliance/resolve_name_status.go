@@ -10,6 +10,7 @@ import (
 	"github.com/appgate/sdpctl/pkg/configuration"
 	"github.com/appgate/sdpctl/pkg/docs"
 	"github.com/appgate/sdpctl/pkg/factory"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/util"
 	"github.com/google/uuid"
 	log "github.com/sirupsen/logrus"
@@ -45,11 +46,7 @@ func NewResolveNameStatusCmd(f *factory.Factory) *cobra.Command {
 				return err
 			}
 			ctx := util.BaseAuthContext(a.Token)
-			filter := map[string]map[string]string{
-				"include": {
-					"function": "gateway",
-				},
-			}
+			applianceFilter := filter.Include(filter.Clause{"function": "gateway"})
 			orderBy, err := cmd.Flags().GetStringSlice("order-by")
 			if err != nil {
 				return err
@@ -59,7 +56,7 @@ func NewResolveNameStatusCmd(f *factory.Factory) *cobra.Command {
 				return err
 			}
 			if len(args) != 1 {
-				opts.applianceID, err = appliancepkg.PromptSelect(ctx, a, filter, orderBy, descending)
+				opts.applianceID, err = appliancepkg.PromptSelect(ctx, a, applianceFilter, orderBy, descending)
 				if err != nil {
 					return err
 				}
@@ -71,7 +68,7 @@ func NewResolveNameStatusCmd(f *factory.Factory) *cobra.Command {
 			_, err = uuid.Parse(uuidArg)
 			if err != nil {
 				log.WithField("error", err).Info("Invalid ID. Please select appliance instead")
-				uuidArg, err = appliancepkg.PromptSelect(ctx, a, filter, orderBy, descending)
+				uuidArg, err = appliancepkg.PromptSelect(ctx, a, applianceFilter, orderBy, descending)
 				if err != nil {
 					return err
 				}

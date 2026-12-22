@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +21,7 @@ import (
 	"github.com/appgate/sdpctl/pkg/cmdutil"
 	"github.com/appgate/sdpctl/pkg/configuration"
 	"github.com/appgate/sdpctl/pkg/filesystem"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/prompt"
 	"github.com/appgate/sdpctl/pkg/tui"
 	"github.com/appgate/sdpctl/pkg/util"
@@ -47,7 +47,7 @@ type BackupOpts struct {
 	PrimaryFlag       bool
 	CurrentFlag       bool
 	NoInteractive     bool
-	FilterFlag        map[string]map[string]string
+	FilterFlag        filter.Filter
 	OrderBy           []string
 	Descending        bool
 	Quiet             bool
@@ -134,7 +134,7 @@ func PerformBackup(cmd *cobra.Command, args []string, opts *BackupOpts) (map[str
 	}
 
 NO_ENABLE_CHECK:
-	appliances, err := app.List(ctx, nil, []string{"name"}, false)
+	appliances, err := app.List(ctx, filter.Filter{}, []string{"name"}, false)
 	appliances = filterStateless(appliances)
 	if err != nil {
 		return backupIDs, err
@@ -145,12 +145,8 @@ NO_ENABLE_CHECK:
 		toBackup = appliances
 	} else {
 		hostname, _ := opts.Config.GetHost()
-		nullFilter := map[string]map[string]string{
-			"include": {},
-			"exclude": {},
-		}
-		if reflect.DeepEqual(opts.FilterFlag, nullFilter) || opts.FilterFlag == nil {
-			opts.FilterFlag, opts.OrderBy, opts.Descending = util.ParseFilteringFlags(cmd.Flags(), DefaultCommandFilter)
+		if opts.FilterFlag.IsEmpty() {
+			opts.FilterFlag, opts.OrderBy, opts.Descending = filter.Parse(cmd.Flags(), filter.Filter{})
 		}
 
 		if opts.PrimaryFlag {
@@ -158,12 +154,7 @@ NO_ENABLE_CHECK:
 			if err != nil {
 				log.Warn("Failed to determine the primary Controller")
 			} else {
-				idFilter := []string{}
-				if len(opts.FilterFlag["include"]["id"]) > 0 {
-					idFilter = strings.Split(opts.FilterFlag["include"]["id"], FilterDelimiter)
-				}
-				idFilter = append(idFilter, pc.GetId())
-				opts.FilterFlag["include"]["id"] = strings.Join(idFilter, FilterDelimiter)
+				addIncludeValues(&opts.FilterFlag, "id", pc.GetId())
 			}
 		}
 
@@ -172,25 +163,15 @@ NO_ENABLE_CHECK:
 			if err != nil {
 				log.Warn("Failed to determine the current Controller")
 			} else {
-				idFilter := []string{}
-				if len(opts.FilterFlag["include"]["id"]) > 0 {
-					idFilter = strings.Split(opts.FilterFlag["include"]["id"], FilterDelimiter)
-				}
-				idFilter = append(idFilter, cc.GetId())
-				opts.FilterFlag["include"]["id"] = strings.Join(idFilter, FilterDelimiter)
+				addIncludeValues(&opts.FilterFlag, "id", cc.GetId())
 			}
 		}
 
 		if len(args) > 0 {
-			fInclude := []string{}
-			if len(opts.FilterFlag["include"]["name"]) > 0 {
-				fInclude = strings.Split(opts.FilterFlag["include"]["name"], FilterDelimiter)
-			}
-			fInclude = append(fInclude, args...)
-			opts.FilterFlag["include"]["name"] = strings.Join(fInclude, FilterDelimiter)
+			addIncludeValues(&opts.FilterFlag, "name", args...)
 		}
 
-		if !reflect.DeepEqual(nullFilter, opts.FilterFlag) {
+		if !opts.FilterFlag.IsEmpty() {
 			res, _, err := FilterAppliances(appliances, opts.FilterFlag, opts.OrderBy, opts.Descending)
 			if err != nil {
 				return nil, err
@@ -210,7 +191,7 @@ NO_ENABLE_CHECK:
 	}
 
 	// Filter offline appliances
-	initialStats, _, err := app.ApplianceStatus(ctx, nil, opts.OrderBy, opts.Descending)
+	initialStats, _, err := app.ApplianceStatus(ctx, filter.Filter{}, opts.OrderBy, opts.Descending)
 	if err != nil {
 		return backupIDs, err
 	}
@@ -432,9 +413,9 @@ func BackupPrompt(appliances []openapi.Appliance, preSelected []openapi.Applianc
 	}
 
 	// Filter out all but Controllers, LogServers and Portals
-	appliances, _, err := FilterAppliances(appliances, map[string]map[string]string{
-		"include": {"function": strings.Join([]string{FunctionController, FunctionLogServer, FunctionPortal}, FilterDelimiter)},
-	}, []string{"name"}, false)
+	appliances, _, err := FilterAppliances(appliances, filter.Include(filter.Clause{
+		"function": strings.Join([]string{FunctionController, FunctionLogServer, FunctionPortal}, filter.Delimiter),
+	}), []string{"name"}, false)
 	if err != nil {
 		return nil, err
 	}
@@ -459,11 +440,9 @@ func BackupPrompt(appliances []openapi.Appliance, preSelected []openapi.Applianc
 	}
 	log.WithField("appliances", selected).Info("selected appliances for backup")
 
-	result, _, err := FilterAppliances(appliances, map[string]map[string]string{
-		"include": {
-			"name": strings.Join(selected, FilterDelimiter),
-		},
-	}, []string{"name"}, false)
+	result, _, err := FilterAppliances(appliances, filter.Include(filter.Clause{
+		"name": strings.Join(selected, filter.Delimiter),
+	}), []string{"name"}, false)
 	if err != nil {
 		return nil, err
 	}
@@ -543,4 +522,24 @@ Backup destination is {{ .Destination }}
 	}
 
 	return tpl.String(), nil
+}
+
+// addIncludeValues adds values as alternatives for key in every include
+// clause of f, so they are selected in addition to what the include clauses
+// select, i.e. (I1 AND I2 ...) OR key=values. Exclude clauses still apply.
+func addIncludeValues(f *filter.Filter, key string, values ...string) {
+	if len(f.Include) == 0 {
+		f.Include = []filter.Clause{{}}
+	}
+	for i, clause := range f.Include {
+		if clause == nil {
+			clause = filter.Clause{}
+			f.Include[i] = clause
+		}
+		var existing []string
+		if v := clause[key]; len(v) > 0 {
+			existing = strings.Split(v, filter.Delimiter)
+		}
+		clause[key] = strings.Join(append(existing, values...), filter.Delimiter)
+	}
 }

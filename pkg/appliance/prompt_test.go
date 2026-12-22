@@ -4,13 +4,14 @@ import (
 	"context"
 	"testing"
 
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/httpmock"
 	"github.com/appgate/sdpctl/pkg/prompt"
 )
 
 func TestPromptSelect(t *testing.T) {
 	type args struct {
-		filter     map[string]map[string]string
+		filter     filter.Filter
 		orderBy    []string
 		descending bool
 	}
@@ -23,7 +24,7 @@ func TestPromptSelect(t *testing.T) {
 		{
 			name: "select gateway",
 			args: args{
-				filter:  nil,
+				filter:  filter.Filter{},
 				orderBy: []string{"name"},
 			},
 			want:    "ee639d70-e075-4f01-596b-930d5f24f569",

@@ -6,16 +6,17 @@ import (
 	"fmt"
 
 	"github.com/appgate/sdp-api-client-go/api/v25/openapi"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/prompt"
 )
 
 // PromptSelect from online appliances
-func PromptSelect(ctx context.Context, a *Appliance, filter map[string]map[string]string, orderBy []string, descending bool) (string, error) {
-	appliances, err := a.List(ctx, filter, orderBy, descending)
+func PromptSelect(ctx context.Context, a *Appliance, f filter.Filter, orderBy []string, descending bool) (string, error) {
+	appliances, err := a.List(ctx, f, orderBy, descending)
 	if err != nil {
 		return "", err
 	}
-	stats, _, err := a.ApplianceStatus(ctx, nil, orderBy, descending)
+	stats, _, err := a.ApplianceStatus(ctx, filter.Filter{}, orderBy, descending)
 	if err != nil {
 		return "", err
 	}
@@ -27,8 +28,8 @@ func PromptSelect(ctx context.Context, a *Appliance, filter map[string]map[strin
 }
 
 // PromptSelectAll from all appliances, offline and online
-func PromptSelectAll(ctx context.Context, a *Appliance, filter map[string]map[string]string, orderBy []string, descending bool) (string, error) {
-	appliances, err := a.List(ctx, filter, orderBy, descending)
+func PromptSelectAll(ctx context.Context, a *Appliance, f filter.Filter, orderBy []string, descending bool) (string, error) {
+	appliances, err := a.List(ctx, f, orderBy, descending)
 	if err != nil {
 		return "", err
 	}
@@ -52,12 +53,12 @@ func promptAppliance(appliances []openapi.Appliance) (string, error) {
 	return appliance.GetId(), nil
 }
 
-func PromptMultiSelect(ctx context.Context, a *Appliance, filter map[string]map[string]string, orderBy []string, descending bool) ([]string, error) {
-	appliances, err := a.List(ctx, filter, orderBy, descending)
+func PromptMultiSelect(ctx context.Context, a *Appliance, f filter.Filter, orderBy []string, descending bool) ([]string, error) {
+	appliances, err := a.List(ctx, f, orderBy, descending)
 	if err != nil {
 		return nil, err
 	}
-	stats, _, err := a.ApplianceStatus(ctx, nil, orderBy, descending)
+	stats, _, err := a.ApplianceStatus(ctx, filter.Filter{}, orderBy, descending)
 	if err != nil {
 		return nil, err
 	}
