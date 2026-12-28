@@ -18,6 +18,7 @@ import (
 	"github.com/appgate/sdpctl/pkg/configuration"
 	"github.com/appgate/sdpctl/pkg/docs"
 	"github.com/appgate/sdpctl/pkg/factory"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/prompt"
 	"github.com/appgate/sdpctl/pkg/tui"
 	"github.com/appgate/sdpctl/pkg/util"
@@ -104,7 +105,7 @@ func forceDisableControllerRunE(opts cmdOpts, args []string) error {
 	ctx, cancel := context.WithCancel(util.BaseAuthContext(a.Token))
 	defer cancel()
 
-	appliances, err := a.List(ctx, nil, []string{"name"}, false)
+	appliances, err := a.List(ctx, filter.Filter{}, []string{"name"}, false)
 	if err != nil {
 		return err
 	}
@@ -140,7 +141,7 @@ func forceDisableControllerRunE(opts cmdOpts, args []string) error {
 		return fmt.Errorf("No controllers to disable")
 	}
 
-	stats, _, err := a.ApplianceStatus(ctx, nil, nil, false)
+	stats, _, err := a.ApplianceStatus(ctx, filter.Filter{}, nil, false)
 	if err != nil {
 		return err
 	}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/appgate/sdp-api-client-go/api/v25/openapi"
 	"github.com/appgate/sdpctl/pkg/dns"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/foxcpp/go-mockdns"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
@@ -641,7 +642,7 @@ func TestApplianceActiveFunctions(t *testing.T) {
 func TestFilterAndExclude(t *testing.T) {
 	type args struct {
 		appliances []openapi.Appliance
-		filter     map[string]map[string]string
+		filter     filter.Filter
 		orderBy    []string
 		descending bool
 	}
@@ -727,12 +728,8 @@ func TestFilterAndExclude(t *testing.T) {
 			name: "invalid regex error",
 			args: args{
 				appliances: []openapi.Appliance{},
-				filter: map[string]map[string]string{
-					"include": {
-						"name": "*",
-					},
-				},
-				orderBy: []string{"name"},
+				filter:     filter.Include(filter.Clause{"name": "*"}),
+				orderBy:    []string{"name"},
 			},
 			wantErr: true,
 		},
@@ -746,11 +743,7 @@ func TestFilterAndExclude(t *testing.T) {
 					mockControllers["secondaryController"],
 					mockControllers["gateway"],
 				},
-				filter: map[string]map[string]string{
-					"include": {
-						word: value,
-					},
-				},
+				filter:  filter.Include(filter.Clause{word: value}),
 				orderBy: []string{"name"},
 			},
 			want: []openapi.Appliance{
@@ -769,11 +762,7 @@ func TestFilterAndExclude(t *testing.T) {
 					mockControllers["secondaryController"],
 					mockControllers["gateway"],
 				},
-				filter: map[string]map[string]string{
-					"exclude": {
-						word: value,
-					},
-				},
+				filter:  filter.Exclude(filter.Clause{word: value}),
 				orderBy: []string{"name"},
 			},
 			want: []openapi.Appliance{

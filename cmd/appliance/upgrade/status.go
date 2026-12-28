@@ -9,6 +9,7 @@ import (
 	"github.com/appgate/sdpctl/pkg/configuration"
 	"github.com/appgate/sdpctl/pkg/docs"
 	"github.com/appgate/sdpctl/pkg/factory"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/util"
 	"github.com/spf13/cobra"
 )
@@ -19,22 +20,17 @@ type upgradeStatusOptions struct {
 	Appliance     func(c *configuration.Config) (*appliancepkg.Appliance, error)
 	debug         bool
 	json          bool
-	defaultFilter map[string]map[string]string
+	defaultFilter filter.Filter
 }
 
 // NewUpgradeStatusCmd return a new upgrade status command
 func NewUpgradeStatusCmd(f *factory.Factory) *cobra.Command {
 	opts := upgradeStatusOptions{
-		Config:    f.Config,
-		Appliance: f.Appliance,
-		debug:     f.Config.Debug,
-		Out:       f.IOOutWriter,
-		defaultFilter: map[string]map[string]string{
-			"include": {},
-			"exclude": {
-				"active": "false",
-			},
-		},
+		Config:        f.Config,
+		Appliance:     f.Appliance,
+		debug:         f.Config.Debug,
+		Out:           f.IOOutWriter,
+		defaultFilter: filter.Exclude(filter.Clause{"active": "false"}),
 	}
 	var upgradeStatusCmd = &cobra.Command{
 		Use:     "status",
@@ -59,12 +55,12 @@ func upgradeStatusRun(cmd *cobra.Command, opts *upgradeStatusOptions) error {
 		return err
 	}
 	ctx := util.BaseAuthContext(a.Token)
-	filter, orderBy, descending := util.ParseFilteringFlags(cmd.Flags(), opts.defaultFilter)
-	allAppliances, err := a.List(ctx, filter, orderBy, descending)
+	applianceFilter, orderBy, descending := filter.Parse(cmd.Flags(), opts.defaultFilter)
+	allAppliances, err := a.List(ctx, applianceFilter, orderBy, descending)
 	if err != nil {
 		return err
 	}
-	initialStats, _, err := a.ApplianceStatus(ctx, nil, orderBy, descending)
+	initialStats, _, err := a.ApplianceStatus(ctx, filter.Filter{}, orderBy, descending)
 	if err != nil {
 		return err
 	}

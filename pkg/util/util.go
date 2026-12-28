@@ -15,7 +15,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/hashicorp/go-version"
 	log "github.com/sirupsen/logrus"
-	"github.com/spf13/pflag"
 )
 
 // Getenv returns environment variable value, if it does not exist, return fallback
@@ -109,27 +108,6 @@ func NormalizeURL(u string) (*url.URL, error) {
 		url.Scheme = "https"
 	}
 	return url, nil
-}
-
-func ParseFilteringFlags(flags *pflag.FlagSet, defaultFilter map[string]map[string]string) (map[string]map[string]string, []string, bool) {
-	result := defaultFilter
-
-	for v := range result {
-		if arg, err := flags.GetStringToString(v); err == nil {
-			if len(arg) > 0 {
-				for f, value := range arg {
-					result[v][f] = value
-				}
-			}
-		} else {
-			log.WithError(err).Error("failed to parse filter")
-		}
-	}
-
-	orderBy, _ := flags.GetStringSlice("order-by")
-	descending, _ := flags.GetBool("descending")
-
-	return result, orderBy, descending
 }
 
 func IsUUID(str string) bool {

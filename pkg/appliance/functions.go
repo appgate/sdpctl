@@ -14,13 +14,12 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/appgate/sdp-api-client-go/api/v25/openapi"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/network"
 	"github.com/appgate/sdpctl/pkg/tui"
 	"github.com/appgate/sdpctl/pkg/util"
@@ -42,7 +41,7 @@ const (
 	FunctionMetricsAggregator   = "Metrics Aggregator"
 	FunctionTelemetryAggregator = "Telemetry Aggregator"
 	FunctionConnectionBroker    = "Connection Broker"
-	FilterDelimiter             = "&"
+	FilterDelimiter             = filter.Delimiter
 )
 
 // GroupByFunctions group appliances by function
@@ -336,53 +335,15 @@ func AutoscalingGateways(appliances []openapi.Appliance) (*openapi.Appliance, []
 	return template, r
 }
 
-var DefaultCommandFilter = map[string]map[string]string{
-	"include": {},
-	"exclude": {},
-}
-
-func FilterAppliances(appliances []openapi.Appliance, filter map[string]map[string]string, orderBy []string, descending bool) ([]openapi.Appliance, []openapi.Appliance, error) {
-	include := make([]openapi.Appliance, len(appliances))
-	copy(include, appliances)
-	var errs *multierror.Error
-	var err error
-
-	// Keep track of which appliances are filtered at the different steps
-	notInclude := make(map[string]openapi.Appliance, len(appliances))
-	for _, a := range appliances {
-		notInclude[a.GetId()] = a
-	}
-
-	// apply normal filter
-	if len(filter["include"]) > 0 {
-		include, err = applyApplianceFilter(include, filter["include"])
-		if err != nil {
-			errs = multierror.Append(errs, err)
-		}
-	}
-	for _, i := range include {
-		delete(notInclude, i.GetId())
-	}
-
-	// apply exclusion filter
-	exclude, err := applyApplianceFilter(include, filter["exclude"])
+// FilterAppliances returns the appliances kept by the filter and the ones
+// removed by it, both sorted according to orderBy.
+func FilterAppliances(appliances []openapi.Appliance, f filter.Filter, orderBy []string, descending bool) ([]openapi.Appliance, []openapi.Appliance, error) {
+	include, exclude, err := filter.Apply(appliances, f, matchAppliance)
 	if err != nil {
-		errs = multierror.Append(errs, err)
-	}
-	for _, exa := range exclude {
-		eID := exa.GetId()
-		for i, a := range include {
-			if eID == a.GetId() {
-				include = append(include[:i], include[i+1:]...)
-			}
-		}
+		return nil, nil, err
 	}
 
-	for _, a := range notInclude {
-		exclude = AppendUniqueAppliance(exclude, a)
-	}
-
-	// Sort appliances
+	var errs *multierror.Error
 	include, err = orderAppliances(include, orderBy, descending)
 	if err != nil {
 		errs = multierror.Append(errs, err)
@@ -411,126 +372,27 @@ func AppendUniqueAppliance(appliances []openapi.Appliance, appliance openapi.App
 	return filteredAppliances
 }
 
-func AppendUniqueApplianceStats(stats []openapi.ApplianceWithStatus, stat openapi.ApplianceWithStatus) []openapi.ApplianceWithStatus {
-	filtered := make([]openapi.ApplianceWithStatus, len(stats))
-	copy(filtered, stats)
-
-	appID := stat.GetId()
-	inFiltered := []string{}
-	for _, a := range filtered {
-		inFiltered = append(inFiltered, a.GetId())
+func matchAppliance(a openapi.Appliance, t filter.Term) (bool, error) {
+	switch t.Key {
+	case "name":
+		return t.Match(a.GetName()), nil
+	case "id":
+		return t.Match(a.GetId()), nil
+	case "tags", "tag":
+		return t.MatchAny(a.GetTags()), nil
+	case "version":
+		return t.Match(fmt.Sprintf("%d", a.GetVersion())), nil
+	case "hostname", "host":
+		return t.Match(a.GetHostname()), nil
+	case "active", "activated":
+		return t.MatchBool(a.GetActivated())
+	case "site", "site-id":
+		return t.Match(a.GetSite()), nil
+	case "function":
+		return t.MatchAnyFold(GetActiveFunctions(a)), nil
+	default:
+		return false, filter.ErrUnknownKey
 	}
-	if !util.InSlice(appID, inFiltered) {
-		filtered = append(filtered, stat)
-	}
-
-	return filtered
-}
-
-func applyApplianceFilter(appliances []openapi.Appliance, filter map[string]string) ([]openapi.Appliance, error) {
-	var filteredAppliances []openapi.Appliance
-	var warnings []string
-
-	for _, a := range appliances {
-		for k, s := range filter {
-			switch k {
-			case "name":
-				nameList := strings.Split(s, FilterDelimiter)
-				for _, name := range nameList {
-					regex, err := regexp.Compile(name)
-					if err != nil {
-						return nil, err
-					}
-					if regex.MatchString(a.GetName()) {
-						filteredAppliances = AppendUniqueAppliance(filteredAppliances, a)
-					}
-				}
-			case "id":
-				ids := strings.Split(s, FilterDelimiter)
-				for _, id := range ids {
-					regex, err := regexp.Compile(id)
-					if err != nil {
-						return nil, err
-					}
-					if regex.MatchString(a.GetId()) {
-						filteredAppliances = AppendUniqueAppliance(filteredAppliances, a)
-					}
-				}
-			case "tags", "tag":
-				tagSlice := strings.Split(s, FilterDelimiter)
-				appTags := a.GetTags()
-				for _, t := range tagSlice {
-					if res := util.SearchSlice(t, appTags, false); len(res) > 0 {
-						filteredAppliances = AppendUniqueAppliance(filteredAppliances, a)
-					}
-				}
-			case "version":
-				vList := strings.Split(s, FilterDelimiter)
-				for _, v := range vList {
-					regex, err := regexp.Compile(v)
-					if err != nil {
-						return nil, err
-					}
-					version := a.GetVersion()
-					versionString := fmt.Sprintf("%d", version)
-					if regex.MatchString(versionString) {
-						filteredAppliances = AppendUniqueAppliance(filteredAppliances, a)
-					}
-				}
-			case "hostname", "host":
-				hostList := strings.Split(s, FilterDelimiter)
-				for _, host := range hostList {
-					regex, err := regexp.Compile(host)
-					if err != nil {
-						return nil, err
-					}
-					if regex.MatchString(a.GetHostname()) {
-						filteredAppliances = AppendUniqueAppliance(filteredAppliances, a)
-					}
-				}
-			case "active", "activated":
-				b, err := strconv.ParseBool(s)
-				if err != nil {
-					return nil, err
-				}
-				if a.GetActivated() == b {
-					filteredAppliances = AppendUniqueAppliance(filteredAppliances, a)
-				}
-			case "site", "site-id":
-				siteList := strings.Split(s, FilterDelimiter)
-				for _, site := range siteList {
-					regex, err := regexp.Compile(site)
-					if err != nil {
-						return nil, err
-					}
-					if regex.MatchString(a.GetSite()) {
-						filteredAppliances = AppendUniqueAppliance(filteredAppliances, a)
-					}
-				}
-			case "function":
-				functionList := strings.Split(s, FilterDelimiter)
-				for _, function := range functionList {
-					functions := GetActiveFunctions(a)
-					if results := util.SearchSlice(function, functions, true); len(results) > 0 {
-						filteredAppliances = AppendUniqueAppliance(filteredAppliances, a)
-					}
-				}
-			default:
-				message := fmt.Sprintf("'%s' is not a filterable keyword. Ignoring", k)
-				if !util.InSlice(message, warnings) {
-					warnings = append(warnings, message)
-				}
-			}
-		}
-	}
-
-	if len(warnings) > 0 {
-		for _, warn := range warnings {
-			log.Warn(warn)
-		}
-	}
-
-	return filteredAppliances, nil
 }
 
 func orderAppliances(appliances []openapi.Appliance, orderBy []string, descending bool) ([]openapi.Appliance, error) {
@@ -562,48 +424,15 @@ func orderAppliances(appliances []openapi.Appliance, orderBy []string, descendin
 	return appliances, errs.ErrorOrNil()
 }
 
-func FilterApplianceStats(stats []openapi.ApplianceWithStatus, filter map[string]map[string]string, orderBy []string, descending bool) ([]openapi.ApplianceWithStatus, []openapi.ApplianceWithStatus, error) {
-	include := make([]openapi.ApplianceWithStatus, len(stats))
-	copy(include, stats)
-	var errs *multierror.Error
-	var err error
-
-	// Keep track of which appliances are filtered at the different steps
-	notInclude := make(map[string]openapi.ApplianceWithStatus, len(stats))
-	for _, a := range stats {
-		notInclude[a.GetId()] = a
-	}
-
-	// apply normal filter
-	if len(filter["include"]) > 0 {
-		include, err = applyApplianceStatsFilter(include, filter["include"])
-		if err != nil {
-			errs = multierror.Append(errs, err)
-		}
-	}
-	for _, i := range include {
-		delete(notInclude, i.GetId())
-	}
-
-	// apply exclusion filter
-	exclude, err := applyApplianceStatsFilter(include, filter["exclude"])
+// FilterApplianceStats returns the appliance stats kept by the filter and the
+// ones removed by it, both sorted according to orderBy.
+func FilterApplianceStats(stats []openapi.ApplianceWithStatus, f filter.Filter, orderBy []string, descending bool) ([]openapi.ApplianceWithStatus, []openapi.ApplianceWithStatus, error) {
+	include, exclude, err := filter.Apply(stats, f, matchApplianceStats)
 	if err != nil {
-		errs = multierror.Append(errs, err)
-	}
-	for _, exa := range exclude {
-		eID := exa.GetId()
-		for i, a := range include {
-			if eID == a.GetId() {
-				include = append(include[:i], include[i+1:]...)
-			}
-		}
+		return nil, nil, err
 	}
 
-	for _, a := range notInclude {
-		exclude = AppendUniqueApplianceStats(exclude, a)
-	}
-
-	// Sort appliances
+	var errs *multierror.Error
 	include, err = orderApplianceStats(include, orderBy, descending)
 	if err != nil {
 		errs = multierror.Append(errs, err)
@@ -616,81 +445,21 @@ func FilterApplianceStats(stats []openapi.ApplianceWithStatus, filter map[string
 	return include, exclude, errs.ErrorOrNil()
 }
 
-func applyApplianceStatsFilter(stats []openapi.ApplianceWithStatus, filter map[string]string) ([]openapi.ApplianceWithStatus, error) {
-	var filtered []openapi.ApplianceWithStatus
-	var warnings []string
-
-	for _, s := range stats {
-		for k, v := range filter {
-			switch k {
-			case "name":
-				nameList := strings.Split(v, FilterDelimiter)
-				for _, name := range nameList {
-					regex, err := regexp.Compile(name)
-					if err != nil {
-						return nil, err
-					}
-					if regex.MatchString(s.GetName()) {
-						filtered = AppendUniqueApplianceStats(filtered, s)
-					}
-				}
-			case "id":
-				idList := strings.Split(v, FilterDelimiter)
-				for _, id := range idList {
-					regex, err := regexp.Compile(id)
-					if err != nil {
-						return nil, err
-					}
-					if regex.MatchString(s.GetId()) {
-						filtered = append(filtered, s)
-					}
-				}
-			case "status":
-				statusList := strings.Split(v, FilterDelimiter)
-				for _, status := range statusList {
-					regex, err := regexp.Compile(status)
-					if err != nil {
-						return nil, err
-					}
-					if regex.MatchString(s.GetStatus()) {
-						filtered = append(filtered, s)
-					}
-				}
-			case "state":
-				stateList := strings.Split(v, FilterDelimiter)
-				for _, state := range stateList {
-					regex, err := regexp.Compile(state)
-					if err != nil {
-						return nil, err
-					}
-					if regex.MatchString(s.GetState()) {
-						filtered = append(filtered, s)
-					}
-				}
-			case "function":
-				functionList := strings.Split(v, FilterDelimiter)
-				for _, function := range functionList {
-					active := strings.Split(ApplianceActiveFunctions(s), ",")
-					if results := util.SearchSlice(function, active, true); len(results) > 0 {
-						filtered = append(filtered, s)
-					}
-				}
-			default:
-				msg := fmt.Sprintf("'%s' is not a filterable keyword. Ignoring", k)
-				if !util.InSlice(msg, warnings) {
-					warnings = append(warnings, msg)
-				}
-			}
-		}
+func matchApplianceStats(s openapi.ApplianceWithStatus, t filter.Term) (bool, error) {
+	switch t.Key {
+	case "name":
+		return t.Match(s.GetName()), nil
+	case "id":
+		return t.Match(s.GetId()), nil
+	case "status":
+		return t.Match(s.GetStatus()), nil
+	case "state":
+		return t.Match(s.GetState()), nil
+	case "function":
+		return t.MatchAnyFold(strings.Split(ApplianceActiveFunctions(s), ",")), nil
+	default:
+		return false, filter.ErrUnknownKey
 	}
-
-	if len(warnings) > 0 {
-		for _, w := range warnings {
-			log.Warnln(w)
-		}
-	}
-
-	return filtered, nil
 }
 
 func orderApplianceStats(stats []openapi.ApplianceWithStatus, orderBy []string, descending bool) ([]openapi.ApplianceWithStatus, error) {

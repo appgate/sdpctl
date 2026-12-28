@@ -12,20 +12,17 @@ import (
 	"github.com/appgate/sdpctl/pkg/configuration"
 	"github.com/appgate/sdpctl/pkg/docs"
 	"github.com/appgate/sdpctl/pkg/factory"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/prompt"
 	"github.com/appgate/sdpctl/pkg/util"
 	"github.com/hashicorp/go-multierror"
 	"github.com/spf13/cobra"
 )
 
-func filter(hostname string) map[string]map[string]string {
-	return map[string]map[string]string{
-		"include": {
-			"function": "controller",
-		},
-		"exclude": {
-			"hostname": hostname,
-		},
+func maintenanceFilter(hostname string) filter.Filter {
+	return filter.Filter{
+		Include: []filter.Clause{{"function": "controller"}},
+		Exclude: []filter.Clause{{"hostname": hostname}},
 	}
 }
 
@@ -84,7 +81,7 @@ func toggleArgs(cmd *cobra.Command, opts *toggleOptions, args []string) error {
 		if opts.noInteractive {
 			return errors.New("Provide the Controller UUID when using --no-interactive, sdpctl appliance maintenance disable controllerUUID")
 		}
-		applianceIDs, err := appliancepkg.PromptMultiSelect(ctx, a, filter(primaryControllerHostname), orderBy, descending)
+		applianceIDs, err := appliancepkg.PromptMultiSelect(ctx, a, maintenanceFilter(primaryControllerHostname), orderBy, descending)
 		if err != nil {
 			return err
 		}

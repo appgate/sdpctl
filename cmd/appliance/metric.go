@@ -12,6 +12,7 @@ import (
 	"github.com/appgate/sdpctl/pkg/configuration"
 	"github.com/appgate/sdpctl/pkg/docs"
 	"github.com/appgate/sdpctl/pkg/factory"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/util"
 	"github.com/spf13/cobra"
 )
@@ -59,7 +60,7 @@ func NewMetricCmd(f *factory.Factory) *cobra.Command {
 
 			switch len(args) {
 			case 0:
-				applianceID, err := appliancepkg.PromptSelect(ctx, a, nil, orderBy, descending)
+				applianceID, err := appliancepkg.PromptSelect(ctx, a, filter.Filter{}, orderBy, descending)
 				if err != nil {
 					return err
 				}
@@ -68,7 +69,7 @@ func NewMetricCmd(f *factory.Factory) *cobra.Command {
 				if util.IsUUID(args[0]) {
 					opts.applianceID = args[0]
 				} else {
-					applianceID, err := appliancepkg.PromptSelect(ctx, a, nil, orderBy, descending)
+					applianceID, err := appliancepkg.PromptSelect(ctx, a, filter.Filter{}, orderBy, descending)
 					if err != nil {
 						return err
 					}

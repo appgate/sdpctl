@@ -13,6 +13,7 @@ import (
 	"text/template"
 
 	"github.com/appgate/sdp-api-client-go/api/v25/openapi"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/tui"
 	"github.com/appgate/sdpctl/pkg/util"
 	"github.com/cheynewallace/tabby"
@@ -62,7 +63,7 @@ func NewUpgradePlan(
 	appliances []openapi.Appliance, stats *openapi.ApplianceWithStatusList,
 	upgradeStatusMap map[string]UpgradeStatusResult,
 	adminHostname string,
-	filter map[string]map[string]string,
+	applianceFilter filter.Filter,
 	orderBy []string,
 	descending bool,
 	maxUnavailable int,
@@ -80,7 +81,7 @@ func NewUpgradePlan(
 	}
 	plan.primary = primary
 
-	finalApplianceList, filtered, err := FilterAppliances(appliances, filter, orderBy, descending)
+	finalApplianceList, filtered, err := FilterAppliances(appliances, applianceFilter, orderBy, descending)
 	if err != nil {
 		return nil, err
 	}

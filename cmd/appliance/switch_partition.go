@@ -15,6 +15,7 @@ import (
 	"github.com/appgate/sdpctl/pkg/configuration"
 	"github.com/appgate/sdpctl/pkg/docs"
 	"github.com/appgate/sdpctl/pkg/factory"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/prompt"
 	"github.com/appgate/sdpctl/pkg/tui"
 	"github.com/appgate/sdpctl/pkg/util"
@@ -78,10 +79,10 @@ func NewSwitchPartitionCmd(f *factory.Factory) *cobra.Command {
 				return err
 			}
 			opts.api = api
-			filter, orderBy, descending := util.ParseFilteringFlags(cmd.Flags(), appliancepkg.DefaultCommandFilter)
+			applianceFilter, orderBy, descending := filter.Parse(cmd.Flags(), filter.Filter{})
 			ctx := util.BaseAuthContext(api.Token)
 			if opts.ids == nil {
-				ids, err := appliancepkg.PromptMultiSelect(ctx, api, filter, orderBy, descending)
+				ids, err := appliancepkg.PromptMultiSelect(ctx, api, applianceFilter, orderBy, descending)
 				if err != nil {
 					return err
 				}
@@ -99,7 +100,7 @@ func NewSwitchPartitionCmd(f *factory.Factory) *cobra.Command {
 				return fmt.Errorf("failed to switch partition: no appliance identifier provided")
 			}
 
-			stats, _, err := api.ApplianceStatus(ctx, nil, nil, false)
+			stats, _, err := api.ApplianceStatus(ctx, filter.Filter{}, nil, false)
 			if err != nil {
 				return err
 			}
@@ -238,7 +239,7 @@ func switchPartitionRunE(opts *options) error {
 	}
 
 	// verify partition switch
-	stats, _, err := api.ApplianceStatus(ctx, nil, nil, false)
+	stats, _, err := api.ApplianceStatus(ctx, filter.Filter{}, nil, false)
 	if err != nil {
 		return fmt.Errorf("partition switch failed: %w", err)
 	}

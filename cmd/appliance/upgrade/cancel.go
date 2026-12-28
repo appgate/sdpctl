@@ -13,6 +13,7 @@ import (
 	"github.com/appgate/sdpctl/pkg/configuration"
 	"github.com/appgate/sdpctl/pkg/docs"
 	"github.com/appgate/sdpctl/pkg/factory"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/prompt"
 	"github.com/appgate/sdpctl/pkg/queue"
 	"github.com/appgate/sdpctl/pkg/tui"
@@ -30,7 +31,7 @@ type upgradeCancelOptions struct {
 	debug         bool
 	delete        bool
 	NoInteractive bool
-	defaultfilter map[string]map[string]string
+	defaultfilter filter.Filter
 	timeout       time.Duration
 	ciMode        bool
 }
@@ -38,18 +39,13 @@ type upgradeCancelOptions struct {
 // NewUpgradeCancelCmd return a new upgrade status command
 func NewUpgradeCancelCmd(f *factory.Factory) *cobra.Command {
 	opts := upgradeCancelOptions{
-		Config:     f.Config,
-		Appliance:  f.Appliance,
-		debug:      f.Config.Debug,
-		Out:        f.IOOutWriter,
-		SpinnerOut: f.GetSpinnerOutput(),
-		timeout:    DefaultTimeout,
-		defaultfilter: map[string]map[string]string{
-			"include": {},
-			"exclude": {
-				"active": "false",
-			},
-		},
+		Config:        f.Config,
+		Appliance:     f.Appliance,
+		debug:         f.Config.Debug,
+		Out:           f.IOOutWriter,
+		SpinnerOut:    f.GetSpinnerOutput(),
+		timeout:       DefaultTimeout,
+		defaultfilter: filter.Exclude(filter.Clause{"active": "false"}),
 	}
 	var upgradeCancelCmd = &cobra.Command{
 		Use:     "cancel",
@@ -92,12 +88,12 @@ func upgradeCancelRun(cmd *cobra.Command, opts *upgradeCancelOptions) error {
 	opts.ciMode = ciFlag
 
 	ctx := context.WithValue(util.BaseAuthContext(a.Token), appliancepkg.Caller, cmd.CalledAs())
-	filter, orderBy, descending := util.ParseFilteringFlags(cmd.Flags(), opts.defaultfilter)
-	stats, _, err := a.ApplianceStatus(ctx, nil, orderBy, descending)
+	applianceFilter, orderBy, descending := filter.Parse(cmd.Flags(), opts.defaultfilter)
+	stats, _, err := a.ApplianceStatus(ctx, filter.Filter{}, orderBy, descending)
 	if err != nil {
 		return err
 	}
-	allAppliances, err := a.List(ctx, filter, orderBy, descending)
+	allAppliances, err := a.List(ctx, applianceFilter, orderBy, descending)
 	if err != nil {
 		return err
 	}

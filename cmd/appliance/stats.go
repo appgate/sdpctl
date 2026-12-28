@@ -10,6 +10,7 @@ import (
 	"github.com/appgate/sdpctl/pkg/configuration"
 	"github.com/appgate/sdpctl/pkg/docs"
 	"github.com/appgate/sdpctl/pkg/factory"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/util"
 	"github.com/spf13/cobra"
 )
@@ -24,7 +25,9 @@ type statsOptions struct {
 
 var (
 	filterStatsHelp string = `Filter appliances using a comma separated list of key-value pairs. Regex syntax is used for matching strings. Example: '--exclude name=controller,site=<site-id> etc.'.
-Available keywords to filter on are: name, id, status, state and function`
+Available keywords to filter on are: name, id, status, state and function.
+Within one flag, an appliance matches if any key-value pair matches. Separate multiple values for one key with '&', e.g. 'name=ctrl1&ctrl2'.
+Repeat the flag to stack filters: every '--include' must match, and matching any '--exclude' removes the appliance.`
 )
 
 // NewStatsCmd return a new appliance stats list command
@@ -46,8 +49,7 @@ func NewStatsCmd(f *factory.Factory) *cobra.Command {
 		},
 	}
 	listCmd.Flags().BoolVar(&opts.json, "json", false, "Display in JSON format")
-	listCmd.PersistentFlags().StringToStringP("include", "i", map[string]string{}, "Include appliance stats. Adheres to the same syntax and key-value pairs as '--exclude'")
-	listCmd.PersistentFlags().StringToStringP("exclude", "e", map[string]string{}, filterStatsHelp)
+	filter.AddFlags(listCmd.PersistentFlags(), "Include appliance stats. Adheres to the same syntax and key-value pairs as '--exclude'. Repeat the flag to require every filter to match", filterStatsHelp)
 	return listCmd
 }
 
@@ -57,9 +59,9 @@ func statsRun(cmd *cobra.Command, args []string, opts *statsOptions) error {
 	if err != nil {
 		return err
 	}
-	filter, orderBy, descending := util.ParseFilteringFlags(cmd.Flags(), appliancepkg.DefaultCommandFilter)
+	applianceFilter, orderBy, descending := filter.Parse(cmd.Flags(), filter.Filter{})
 	ctx := util.BaseAuthContext(a.Token)
-	stats, _, err := a.ApplianceStatus(ctx, filter, orderBy, descending)
+	stats, _, err := a.ApplianceStatus(ctx, applianceFilter, orderBy, descending)
 	if err != nil {
 		return err
 	}

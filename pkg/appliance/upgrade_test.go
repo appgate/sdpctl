@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/appgate/sdp-api-client-go/api/v25/openapi"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -52,7 +53,7 @@ func TestMakeUpgradePlan(t *testing.T) {
 
 	type args struct {
 		maxUnavailable int
-		filter         map[string]map[string]string
+		filter         filter.Filter
 	}
 	tests := []struct {
 		name    string
@@ -285,7 +286,7 @@ func TestUpgradePlan_PrintPreCompleteSummary(t *testing.T) {
 	type inData struct {
 		Appliances         []string
 		from, to, hostname string
-		filter             map[string]map[string]string
+		filter             filter.Filter
 		orderBy            []string
 		descending         bool
 		backup             []string
@@ -318,7 +319,7 @@ func TestUpgradePlan_PrintPreCompleteSummary(t *testing.T) {
 				from:     v62,
 				to:       v63,
 				hostname: hostname,
-				filter:   DefaultCommandFilter,
+				filter:   filter.Filter{},
 				backup:   []string{TestAppliancePrimary, TestApplianceSecondary},
 			},
 			wantOut: `
@@ -384,7 +385,7 @@ Upgrade will be completed in steps:
 				from:     v62,
 				to:       v621,
 				hostname: hostname,
-				filter:   DefaultCommandFilter,
+				filter:   filter.Filter{},
 				Appliances: []string{
 					TestAppliancePrimary,
 					TestApplianceSecondary,
@@ -556,7 +557,7 @@ WARNING: Upgrade was completed, but not all appliances are running the same vers
 				}
 				appliances = append(appliances, a)
 			}
-			up, err := NewUpgradePlan(appliances, coll.Stats, upgradeStatusMap, hostname, DefaultCommandFilter, nil, false, 1)
+			up, err := NewUpgradePlan(appliances, coll.Stats, upgradeStatusMap, hostname, filter.Filter{}, nil, false, 1)
 			if err != nil {
 				t.Fatalf("PrintPostCompleteSummary() - internal test error: %v", err)
 				return

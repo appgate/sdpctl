@@ -11,6 +11,7 @@ import (
 	"github.com/appgate/sdpctl/pkg/configuration"
 	"github.com/appgate/sdpctl/pkg/docs"
 	"github.com/appgate/sdpctl/pkg/factory"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/util"
 	"github.com/spf13/cobra"
 )
@@ -45,11 +46,7 @@ func NewResolveNameCmd(f *factory.Factory) *cobra.Command {
 				return err
 			}
 			ctx := util.BaseAuthContext(a.Token)
-			filter := map[string]map[string]string{
-				"include": {
-					"function": "gateway",
-				},
-			}
+			applianceFilter := filter.Include(filter.Clause{"function": "gateway"})
 			orderBy, err := cmd.Flags().GetStringSlice("order-by")
 			if err != nil {
 				return err
@@ -60,7 +57,7 @@ func NewResolveNameCmd(f *factory.Factory) *cobra.Command {
 			}
 			switch len(args) {
 			case 0:
-				applianceID, err := appliancepkg.PromptSelect(ctx, a, filter, orderBy, descending)
+				applianceID, err := appliancepkg.PromptSelect(ctx, a, applianceFilter, orderBy, descending)
 				if err != nil {
 					return err
 				}
@@ -69,7 +66,7 @@ func NewResolveNameCmd(f *factory.Factory) *cobra.Command {
 				if util.IsUUID(args[0]) {
 					opts.applianceID = args[0]
 				} else {
-					applianceID, err := appliancepkg.PromptSelect(ctx, a, filter, orderBy, descending)
+					applianceID, err := appliancepkg.PromptSelect(ctx, a, applianceFilter, orderBy, descending)
 					if err != nil {
 						return err
 					}

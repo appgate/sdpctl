@@ -28,6 +28,7 @@ import (
 	"github.com/appgate/sdpctl/pkg/factory"
 	"github.com/appgate/sdpctl/pkg/files"
 	"github.com/appgate/sdpctl/pkg/filesystem"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/appgate/sdpctl/pkg/network"
 	"github.com/appgate/sdpctl/pkg/prompt"
 	"github.com/appgate/sdpctl/pkg/queue"
@@ -54,7 +55,7 @@ type prepareUpgradeOptions struct {
 	remoteBundle        bool
 	filename            string
 	timeout             time.Duration
-	defaultFilter       map[string]map[string]string
+	defaultFilter       filter.Filter
 	hostOnController    bool
 	forcePrepare        bool
 	ciMode              bool
@@ -68,19 +69,14 @@ type prepareUpgradeOptions struct {
 // NewPrepareUpgradeCmd return a new prepare upgrade command
 func NewPrepareUpgradeCmd(f *factory.Factory) *cobra.Command {
 	opts := &prepareUpgradeOptions{
-		Config:     f.Config,
-		Appliance:  f.Appliance,
-		HTTPClient: f.HTTPClient,
-		debug:      f.Config.Debug,
-		Out:        f.IOOutWriter,
-		SpinnerOut: f.GetSpinnerOutput(),
-		timeout:    DefaultTimeout,
-		defaultFilter: map[string]map[string]string{
-			"include": {},
-			"exclude": {
-				"active": "false",
-			},
-		},
+		Config:        f.Config,
+		Appliance:     f.Appliance,
+		HTTPClient:    f.HTTPClient,
+		debug:         f.Config.Debug,
+		Out:           f.IOOutWriter,
+		SpinnerOut:    f.GetSpinnerOutput(),
+		timeout:       DefaultTimeout,
+		defaultFilter: filter.Exclude(filter.Clause{"active": "false"}),
 	}
 	var prepareCmd = &cobra.Command{
 		Use:     "prepare",
@@ -314,8 +310,8 @@ func prepareRun(cmd *cobra.Command, opts *prepareUpgradeOptions) error {
 		}
 	}
 
-	filter, orderBy, descending := util.ParseFilteringFlags(cmd.Flags(), opts.defaultFilter)
-	Allappliances, err := a.List(ctx, nil, orderBy, descending)
+	applianceFilter, orderBy, descending := filter.Parse(cmd.Flags(), opts.defaultFilter)
+	Allappliances, err := a.List(ctx, filter.Filter{}, orderBy, descending)
 	if err != nil {
 		return err
 	}
@@ -342,7 +338,7 @@ func prepareRun(cmd *cobra.Command, opts *prepareUpgradeOptions) error {
 		return err
 	}
 
-	initialStats, _, err := a.ApplianceStatus(ctx, nil, orderBy, descending)
+	initialStats, _, err := a.ApplianceStatus(ctx, filter.Filter{}, orderBy, descending)
 	if err != nil {
 		return err
 	}
@@ -354,7 +350,7 @@ func prepareRun(cmd *cobra.Command, opts *prepareUpgradeOptions) error {
 			Appliance: a,
 		})
 	}
-	appliances, filtered, err := appliancepkg.FilterAppliances(online, filter, orderBy, descending)
+	appliances, filtered, err := appliancepkg.FilterAppliances(online, applianceFilter, orderBy, descending)
 	if err != nil {
 		return err
 	}

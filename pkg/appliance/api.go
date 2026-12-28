@@ -10,6 +10,7 @@ import (
 
 	"github.com/appgate/sdp-api-client-go/api/v25/openapi"
 	"github.com/appgate/sdpctl/pkg/api"
+	"github.com/appgate/sdpctl/pkg/filter"
 	"github.com/cenkalti/backoff/v4"
 	"github.com/sirupsen/logrus"
 	"golang.org/x/sync/errgroup"
@@ -27,12 +28,12 @@ type Appliance struct {
 
 // List from the Collective
 // Filter is applied in app after getting all the appliances because the auto generated API screws up the 'filterBy' command
-func (a *Appliance) List(ctx context.Context, filter map[string]map[string]string, orderBy []string, descending bool) ([]openapi.Appliance, error) {
+func (a *Appliance) List(ctx context.Context, f filter.Filter, orderBy []string, descending bool) ([]openapi.Appliance, error) {
 	appliances, response, err := a.APIClient.AppliancesApi.AppliancesGet(ctx).OrderBy("name").Execute()
 	if err != nil {
 		return nil, api.HTTPErrorResponse(response, err)
 	}
-	result, _, err := FilterAppliances(appliances.GetData(), filter, orderBy, descending)
+	result, _, err := FilterAppliances(appliances.GetData(), f, orderBy, descending)
 	if err != nil {
 		return nil, err
 	}
@@ -141,12 +142,12 @@ func (a *Appliance) UpgradeCancel(ctx context.Context, applianceID string) error
 	return nil
 }
 
-func (a *Appliance) ApplianceStatus(ctx context.Context, filter map[string]map[string]string, orderBy []string, descending bool) (*openapi.ApplianceWithStatusList, *http.Response, error) {
+func (a *Appliance) ApplianceStatus(ctx context.Context, f filter.Filter, orderBy []string, descending bool) (*openapi.ApplianceWithStatusList, *http.Response, error) {
 	status, response, err := a.APIClient.AppliancesApi.AppliancesStatusGet(ctx).Execute()
 	if err != nil {
 		return status, response, api.HTTPErrorResponse(response, err)
 	}
-	stats, _, err := FilterApplianceStats(status.GetData(), filter, orderBy, descending)
+	stats, _, err := FilterApplianceStats(status.GetData(), f, orderBy, descending)
 	if err != nil {
 		return status, response, err
 	}
