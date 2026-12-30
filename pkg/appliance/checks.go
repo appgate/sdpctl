@@ -504,6 +504,7 @@ func NeedsMultiControllerUpgrade(upgradeStatuses map[string]UpgradeStatusResult,
 var disallowedVersionUpgrades map[string][]string = map[string][]string{
 	"6.0.0+estimated":   {"6.2.0+estimated"},
 	">=6.3.5+estimated": {"6.4.0+estimated"},
+	">=6.7.0, <6.7.2":   {">=7.1.0, <7.2.0"},
 }
 
 func CheckApplianceVersionsDisallowed(currentVersion, targetVersion *version.Version) error {
