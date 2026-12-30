@@ -754,6 +754,46 @@ func TestCheckApplianceVersionsDisallowed(t *testing.T) {
 			},
 			wantErr: false,
 		},
+		{
+			name: "test 6.7.0->7.1.0",
+			args: args{
+				currentVersion: "6.7.0+12345",
+				targetVersion:  "7.1.0+23456",
+			},
+			wantErr: true,
+		},
+		{
+			name: "test 6.7.1->7.1.3",
+			args: args{
+				currentVersion: "6.7.1+12345",
+				targetVersion:  "7.1.3+23456",
+			},
+			wantErr: true,
+		},
+		{
+			name: "test 6.7.2->7.1.0",
+			args: args{
+				currentVersion: "6.7.2+12345",
+				targetVersion:  "7.1.0+23456",
+			},
+			wantErr: false,
+		},
+		{
+			name: "test 7.0.0->7.1.0",
+			args: args{
+				currentVersion: "7.0.0+12345",
+				targetVersion:  "7.1.0+23456",
+			},
+			wantErr: false,
+		},
+		{
+			name: "test 6.7.1->7.0.0",
+			args: args{
+				currentVersion: "6.7.1+12345",
+				targetVersion:  "7.0.0+23456",
+			},
+			wantErr: false,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
